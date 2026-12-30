@@ -1,0 +1,50 @@
+services:
+  app:
+    build:
+      context: ./application
+      dockerfile: Dockerfile
+    container_name: devsecops-app
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  sonarqube:
+    image: sonarqube:community
+    container_name: devsecops-sonarqube
+    ports:
+      - "9000:9000"
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+    restart: unless-stopped
+
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    profiles: ["scan"]
+    volumes:
+      - ./zap:/zap/wrk
+    command:
+      - zap.sh
+      - -cmd
+      - -autorun
+      - /zap/wrk/zap-config.yaml
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:
